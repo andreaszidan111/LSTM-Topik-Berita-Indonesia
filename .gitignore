@@ -1,0 +1,22 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Training dataset and temporary checkpoints (keep models/ artifacts tracked)
+*.xlsx
+*.xls
+best_lstm_berita.keras
+training_report.json
+.pytest_cache/

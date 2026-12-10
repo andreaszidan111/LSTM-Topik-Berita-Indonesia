@@ -1,0 +1,15 @@
+# Core ML & Deep Learning (exact match with Python 3.12 training environment)
+tensorflow-cpu==2.22.0; sys_platform == "linux"
+tensorflow==2.22.0; sys_platform != "linux"
+
+# Web UI & Visualization
+streamlit==1.68.0
+plotly==7.2.0
+pillow==13.0.0
+
+# Data & NLP Preprocessing
+pandas==3.1.2
+numpy==2.5.5
+Sastrawi==1.0.1
+joblib==1.6.0
+scikit-learn==1.10.0
