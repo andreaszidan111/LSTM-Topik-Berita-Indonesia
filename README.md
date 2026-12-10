@@ -152,4 +152,5 @@ Deploy/
 
 ## URL Aplikasi
 
-- *Belum tersedia sebelum proses deployment publik selesai dijalankan.*
+- **URL Publik (Streamlit Community Cloud)**: https://lstm-topik-berita-indonesia-zvowhfqsse5nhdejp3juva.streamlit.app/
+- **Repositori GitHub**: https://github.com/andreaszidan111/LSTM-Topik-Berita-Indonesia
