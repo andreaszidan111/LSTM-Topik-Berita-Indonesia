@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
-import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 from prediction import (
@@ -60,50 +61,115 @@ st.set_page_config(
 )
 
 
+@st.cache_data
+def load_logo_base64(path: Path) -> str:
+    """Read logo image as base64 string for unified header rendering."""
+    if not path.exists():
+        return ""
+    return base64.b64encode(path.read_bytes()).decode("ascii")
+
+
 def inject_custom_styles() -> None:
-    """Apply clean, responsive styling without altering Streamlit accessibility."""
+    """Apply clean, responsive styling across light and dark themes."""
     st.markdown(
         """
         <style>
         .main-header {
-            padding: 1.25rem 1.5rem;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            display: flex;
+            align-items: center;
+            gap: 1.15rem;
+            padding: 1.35rem 1.6rem;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #2563eb 100%);
             color: #f8fafc;
-            margin-bottom: 1rem;
+            margin-bottom: 0.9rem;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+        }
+        .main-header-logo {
+            width: 64px;
+            height: 64px;
+            border-radius: 14px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
         }
         .main-header h1 {
             color: #ffffff;
-            font-size: 1.75rem;
-            margin: 0 0 0.4rem 0;
-            line-height: 1.3;
+            font-size: 1.65rem;
+            font-weight: 700;
+            margin: 0 0 0.35rem 0;
+            line-height: 1.25;
         }
         .main-header p {
-            color: #e2e8f0;
+            color: #dbeafe;
             margin: 0;
-            font-size: 0.98rem;
+            font-size: 0.95rem;
+            line-height: 1.45;
         }
         .pred-card {
-            padding: 1.1rem 1.25rem;
-            border-radius: 12px;
-            border: 1px solid rgba(59, 130, 246, 0.35);
-            background-color: rgba(59, 130, 246, 0.08);
+            padding: 1.15rem 1.35rem;
+            border-radius: 14px;
+            border: 1px solid rgba(37, 99, 235, 0.35);
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.10) 0%, rgba(59, 130, 246, 0.04) 100%);
             margin-bottom: 0.75rem;
         }
+        .pred-eyebrow {
+            font-size: 0.82rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            opacity: 0.78;
+        }
+        .pred-label-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin: 0.35rem 0 0.25rem 0;
+        }
         .pred-label {
-            font-size: 1.7rem;
-            font-weight: 700;
+            font-size: 1.85rem;
+            font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.04em;
-            margin: 0.25rem 0;
+            color: #1d4ed8;
+        }
+        .pred-pill {
+            display: inline-block;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+        .pred-subtext {
+            font-size: 0.92rem;
+            opacity: 0.88;
         }
         .disclaimer-box {
-            padding: 0.85rem 1rem;
+            padding: 0.85rem 1.05rem;
             border-radius: 10px;
             border-left: 4px solid #f59e0b;
             background-color: rgba(245, 158, 11, 0.10);
-            font-size: 0.92rem;
-            margin: 0.75rem 0 1rem 0;
+            font-size: 0.90rem;
+            margin: 0.5rem 0 1rem 0;
+            line-height: 1.45;
+        }
+        .prep-step-label {
+            font-size: 0.84rem;
+            font-weight: 600;
+            margin-top: 0.5rem;
+            margin-bottom: 0.2rem;
+        }
+        @media (max-width: 640px) {
+            .main-header {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 1.1rem;
+            }
+            .main-header h1 {
+                font-size: 1.35rem;
+            }
         }
         </style>
         """,
@@ -146,17 +212,19 @@ def handle_clear_input() -> None:
 
 
 def render_header(artifacts: ModelArtifacts | None) -> None:
-    """Render the page header and model summary."""
-    col_logo, col_title = st.columns([1, 9], vertical_alignment="center")
-    with col_logo:
-        if LOGO_PATH.exists():
-            st.image(str(LOGO_PATH), width=76)
-        else:
-            st.markdown("## 📰")
-    with col_title:
-        st.markdown(
-            """
-            <div class="main-header">
+    """Render unified banner header and active category pills."""
+    logo_b64 = load_logo_base64(LOGO_PATH)
+    logo_html = (
+        f'<img class="main-header-logo" src="data:image/png;base64,{logo_b64}" alt="Logo LSTM Berita" />'
+        if logo_b64
+        else '<div style="font-size:2.4rem;">📰</div>'
+    )
+
+    st.markdown(
+        f"""
+        <div class="main-header">
+            {logo_html}
+            <div>
                 <h1>Klasifikasi Topik Berita Berbahasa Indonesia Menggunakan LSTM</h1>
                 <p>
                     Aplikasi web berbasis <strong>Deep Learning Long Short-Term Memory (LSTM)</strong>
@@ -164,15 +232,16 @@ def render_header(artifacts: ModelArtifacts | None) -> None:
                     berdasarkan model terlatih.
                 </p>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if artifacts is not None:
         categories_text = ", ".join(f"`{c}`" for c in artifacts.class_names)
         st.caption(
             f"Model aktif menggunakan metode Deep Learning LSTM dengan "
-            f"{len(artifacts.class_names)} kategori dari label encoder: {categories_text}."
+            f"**{len(artifacts.class_names)} kategori** dari label encoder: {categories_text}."
         )
 
 
@@ -235,27 +304,102 @@ def render_sidebar(artifacts: ModelArtifacts | None) -> None:
                 )
 
 
-def render_prediction_result(result: PredictionResult) -> None:
-    """Display classification output, probability table, and sorted bar chart."""
+def build_probability_chart(result: PredictionResult) -> go.Figure:
+    """Create a clean, readable horizontal bar chart sorted highest to lowest."""
+    chart_df = result.probabilities_df.copy()
+    categories = chart_df["Kategori"].tolist()
+    percentages = chart_df["Persentase"].tolist()
+    raw_probs = chart_df["Probabilitas"].tolist()
+
+    colors = ["#2563EB" if idx == 0 else "#94A3B8" for idx in range(len(categories))]
+    labels = [f" {pct:.2f}%" for pct in percentages]
+
+    fig = go.Figure(
+        go.Bar(
+            x=percentages,
+            y=categories,
+            orientation="h",
+            marker=dict(color=colors, line=dict(width=0)),
+            text=labels,
+            textposition="outside",
+            textfont=dict(size=13),
+            cliponaxis=False,
+            customdata=raw_probs,
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Probabilitas: %{x:.2f}%<br>"
+                "Skor desimal: %{customdata:.6f}"
+                "<extra></extra>"
+            ),
+        )
+    )
+
+    fig.update_layout(
+        yaxis=dict(
+            autorange="reversed",
+            title="",
+            fixedrange=True,
+            tickfont=dict(size=13),
+        ),
+        xaxis=dict(
+            title="Probabilitas (%)",
+            range=[0, 118],
+            tickvals=[0, 25, 50, 75, 100],
+            ticksuffix="%",
+            fixedrange=True,
+            showgrid=True,
+            gridcolor="rgba(148, 163, 184, 0.22)",
+            zeroline=False,
+        ),
+        height=max(260, 52 * len(categories) + 70),
+        margin=dict(l=12, r=36, t=12, b=36),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        bargap=0.34,
+    )
+    return fig
+
+
+def render_prediction_result(result: PredictionResult, artifacts: ModelArtifacts) -> None:
+    """Display classification output, metrics, sorted bar chart, table, and preprocessing trace."""
     st.subheader("Hasil Klasifikasi Topik Berita")
 
-    col_pred, col_prob = st.columns([2, 1])
+    probs_df = result.probabilities_df
+    has_runner_up = len(probs_df) >= 2
+    runner_up_label = str(probs_df.iloc[1]["Kategori"]) if has_runner_up else "-"
+    runner_up_prob = float(probs_df.iloc[1]["Probabilitas"]) if has_runner_up else 0.0
+    margin_pct = (result.predicted_probability - runner_up_prob) * 100.0
+
+    col_pred, col_margin, col_tokens = st.columns([2.2, 1.1, 1.1], vertical_alignment="center")
     with col_pred:
         st.markdown(
             f"""
             <div class="pred-card">
-                <div>Kategori Prediksi Utama</div>
-                <div class="pred-label">{result.predicted_label}</div>
-                <div>Probabilitas Kategori Utama: <strong>{result.predicted_probability * 100:.2f}%</strong></div>
+                <div class="pred-eyebrow">Kategori Prediksi Utama</div>
+                <div class="pred-label-row">
+                    <span class="pred-label">{result.predicted_label}</span>
+                    <span class="pred-pill">{result.predicted_probability * 100:.2f}%</span>
+                </div>
+                <div class="pred-subtext">
+                    Dipilih sebagai kategori dengan probabilitas tertinggi dari {len(artifacts.class_names)} kelas.
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    with col_prob:
+    with col_margin:
         st.metric(
-            label="Probabilitas Tertinggi",
-            value=f"{result.predicted_probability * 100:.2f}%",
-            delta=f"Kategori: {result.predicted_label}",
+            label="Selisih dengan Peringkat #2",
+            value=f"+{margin_pct:.2f}%",
+            delta=f"vs {runner_up_label} ({runner_up_prob * 100:.2f}%)" if has_runner_up else None,
+            delta_color="off",
+        )
+    with col_tokens:
+        st.metric(
+            label="Token Masuk Sequence",
+            value=f"{result.sequence_token_count} / {artifacts.max_len}",
+            delta=f"OOV (<OOV>): {result.oov_token_count} token",
+            delta_color="off",
         )
 
     st.markdown(
@@ -272,48 +416,57 @@ def render_prediction_result(result: PredictionResult) -> None:
     with st.expander("Teks Berita yang Dimasukkan", expanded=True):
         st.write(result.raw_text)
 
-    col_chart, col_table = st.columns([3, 2], vertical_alignment="top")
+    col_chart, col_table = st.columns([1.25, 1.0], vertical_alignment="top")
     with col_chart:
         st.markdown("**Grafik Probabilitas Setiap Kategori (Tertinggi ke Terendah)**")
-        chart_df = result.probabilities_df.copy()
-        fig = px.bar(
-            chart_df,
-            x="Persentase",
-            y="Kategori",
-            orientation="h",
-            text=chart_df["Persentase"].map(lambda v: f"{v:.2f}%"),
-            color="Persentase",
-            color_continuous_scale="Blues",
+        fig = build_probability_chart(result)
+        st.plotly_chart(
+            fig,
+            use_container_width=True,
+            config={"displayModeBar": False, "responsive": True},
         )
-        fig.update_layout(
-            yaxis={"categoryorder": "total ascending", "title": "Kategori"},
-            xaxis={"title": "Probabilitas (%)", "range": [0, 122]},
-            coloraxis_showscale=False,
-            height=max(260, 48 * len(chart_df) + 80),
-            margin={"l": 10, "r": 45, "t": 10, "b": 10},
-        )
-        fig.update_traces(textposition="outside", cliponaxis=False)
-        st.plotly_chart(fig, use_container_width=True)
 
     with col_table:
         st.markdown("**Tabel Probabilitas Seluruh Kategori**")
-        display_df = result.probabilities_df.copy()
-        display_df["Probabilitas (Desimal)"] = display_df["Probabilitas"].map(lambda v: f"{v:.6f}")
-        display_df["Persentase (%)"] = display_df["Persentase"].map(lambda v: f"{v:.2f}%")
+        display_df = probs_df.copy()
+        display_df.insert(0, "Rank", range(1, len(display_df) + 1))
         st.dataframe(
-            display_df[["Kategori", "Persentase (%)", "Probabilitas (Desimal)"]],
+            display_df[["Rank", "Kategori", "Persentase", "Probabilitas"]],
             use_container_width=True,
             hide_index=True,
+            column_config={
+                "Rank": st.column_config.NumberColumn("#", format="%d", width="small"),
+                "Kategori": st.column_config.TextColumn("Kategori", width="small"),
+                "Persentase": st.column_config.ProgressColumn(
+                    "Probabilitas (%)",
+                    format="%.2f%%",
+                    min_value=0.0,
+                    max_value=100.0,
+                ),
+                "Probabilitas": st.column_config.NumberColumn(
+                    "Skor",
+                    format="%.6f",
+                    width="small",
+                ),
+            },
         )
-        total_prob = float(result.probabilities_df["Probabilitas"].sum())
-        st.caption(f"Total probabilitas seluruh kategori: {total_prob * 100:.2f}%")
+        total_prob = float(probs_df["Probabilitas"].sum())
+        st.caption(f"Total probabilitas seluruh kategori: **{total_prob * 100:.2f}%**")
 
-    with st.expander("Detail Preprocessing & Representasi Sequence"):
-        st.write("**Teks setelah preprocessing:**")
+    with st.expander("Detail Tahapan Preprocessing & Representasi Sequence"):
+        details = result.preprocessing_details
+        st.markdown('<div class="prep-step-label">1. Setelah Case Folding & Cleaning</div>', unsafe_allow_html=True)
+        st.code(details.cleaned_before_tokens, language="text")
+
+        st.markdown('<div class="prep-step-label">2. Setelah Normalisasi & Stopword Removal (Negasi Dipertahankan)</div>', unsafe_allow_html=True)
+        st.code(" ".join(details.tokens_after_stopword_removal), language="text")
+
+        st.markdown('<div class="prep-step-label">3. Hasil Akhir Setelah Stemming Sastrawi (Masuk ke Tokenizer)</div>', unsafe_allow_html=True)
         st.code(result.cleaned_text, language="text")
-        st.write(
-            f"Jumlah token masuk ke sequence: **{result.sequence_token_count}** token "
-            f"(token di luar kosakata / `<OOV>`: **{result.oov_token_count}**)."
+
+        st.caption(
+            f"Jumlah token masuk ke sequence model: **{result.sequence_token_count}** "
+            f"(maksimum `MAX_LEN = {artifacts.max_len}`), token `<OOV>`: **{result.oov_token_count}**."
         )
 
 
@@ -356,7 +509,7 @@ def main() -> None:
     user_text = st.text_area(
         "Teks Berita Berbahasa Indonesia",
         key="news_input",
-        height=200,
+        height=180,
         placeholder="Tempel atau ketik isi berita berbahasa Indonesia di sini...",
     )
 
@@ -407,7 +560,7 @@ def main() -> None:
 
     if st.session_state.get("latest_result") is not None:
         st.divider()
-        render_prediction_result(st.session_state["latest_result"])
+        render_prediction_result(st.session_state["latest_result"], artifacts)
 
 
 if __name__ == "__main__":
