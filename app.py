@@ -23,6 +23,15 @@ from preprocessing import NEGATION_WORDS, PreprocessingValidationError
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 LOGO_PATH = ASSETS_DIR / "logo.png"
 
+MODEL_EVALUATION: Dict[str, object] = {
+    "test_samples": 1694,
+    "clean_dataset_samples": 8466,
+    "accuracy": 0.9008,
+    "macro_precision": 0.8818,
+    "macro_recall": 0.8674,
+    "macro_f1": 0.8741,
+}
+
 SAMPLE_NEWS: Dict[str, str] = {
     "Pilih contoh teks berita...": "",
     "Contoh 1: Olahraga / Sepak Bola": (
@@ -285,6 +294,20 @@ def render_sidebar(artifacts: ModelArtifacts | None) -> None:
                 st.write(f"- **Daftar Kategori**: {', '.join(artifacts.class_names)}")
                 st.write(f"- **Jumlah Kata Normalisasi**: {len(artifacts.normalization_dict)}")
                 st.write(f"- **Jumlah Stopword Aktif**: {len(artifacts.stop_words)}")
+
+            with st.expander("Hasil Evaluasi Model", expanded=False):
+                col_eval_1, col_eval_2 = st.columns(2)
+                with col_eval_1:
+                    st.metric("Accuracy", f"{float(MODEL_EVALUATION['accuracy']) * 100:.2f}%")
+                    st.metric("Macro Precision", f"{float(MODEL_EVALUATION['macro_precision']) * 100:.2f}%")
+                with col_eval_2:
+                    st.metric("Macro F1-score", f"{float(MODEL_EVALUATION['macro_f1']) * 100:.2f}%")
+                    st.metric("Macro Recall", f"{float(MODEL_EVALUATION['macro_recall']) * 100:.2f}%")
+                st.caption(
+                    f"Evaluasi pada **{MODEL_EVALUATION['test_samples']:,} data test set** "
+                    f"(20% *stratified split* dari {MODEL_EVALUATION['clean_dataset_samples']:,} artikel bersih, "
+                    "tanpa Random Oversampling)."
+                )
 
         st.divider()
         st.subheader("Riwayat Prediksi Sesi")

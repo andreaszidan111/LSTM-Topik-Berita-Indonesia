@@ -1,13 +1,3 @@
----
-title: Klasifikasi Topik Berita Indonesia LSTM
-emoji: 📰
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Klasifikasi Topik Berita Berbahasa Indonesia Menggunakan LSTM
 
 Aplikasi web interaktif berbasis **Streamlit** dan **Deep Learning Long Short-Term Memory (LSTM)** untuk mengklasifikasikan topik berita berbahasa Indonesia secara otomatis ke dalam kategori yang tersedia pada model terlatih.
@@ -74,7 +64,6 @@ Deploy/
 ├── preprocessing.py        # Pipeline preprocessing teks identik notebook
 ├── prediction.py           # Loader artefak model & fungsi inferensi LSTM
 ├── requirements.txt        # Dependensi Python
-├── Dockerfile              # Konfigurasi container untuk deployment (port 7860)
 ├── README.md               # Dokumentasi proyek
 ├── .gitignore              # File/folder yang diabaikan Git
 ├── .streamlit/
@@ -131,20 +120,7 @@ Deploy/
 4. Tinjau kategori prediksi utama, persentase probabilitasnya, grafik batang, serta tabel probabilitas seluruh kategori yang diurutkan dari tertinggi ke terendah.
 5. Gunakan tombol **"Hapus Input"** untuk mengosongkan formulir dan memulai pengujian teks baru.
 
-## Cara Melakukan Deployment
-
-### Opsi 1: Hugging Face Spaces (Direkomendasikan — Docker SDK, RAM 16 GB)
-
-1. Buat Space baru di Hugging Face dengan SDK **Docker**.
-2. Pastikan **Git LFS** aktif untuk file model `.keras`:
-   ```bash
-   git lfs install
-   git lfs track "*.keras"
-   ```
-3. Push seluruh isi folder `Deploy/` (termasuk `Dockerfile`, `app.py`, `models/`, `assets/`, `requirements.txt`) ke repository Space.
-4. Hugging Face Spaces akan membangun image Docker secara otomatis dan menjalankan Streamlit pada port `7860`.
-
-### Opsi 2: Streamlit Community Cloud
+## Cara Melakukan Deployment (Streamlit Community Cloud)
 
 1. Unggah proyek ke repository GitHub publik/privat.
 2. Buka `share.streamlit.io`, pilih repository dan set main file path ke `app.py`.
