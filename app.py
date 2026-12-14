@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -26,10 +27,21 @@ LOGO_PATH = ASSETS_DIR / "logo.png"
 MODEL_EVALUATION: Dict[str, object] = {
     "test_samples": 1694,
     "clean_dataset_samples": 8466,
-    "accuracy": 0.9008,
-    "macro_precision": 0.8818,
-    "macro_recall": 0.8674,
-    "macro_f1": 0.8741,
+    "test_loss": 0.2826,
+    "accuracy": 0.9138,
+    "macro_precision": 0.8928,
+    "macro_recall": 0.8873,
+    "macro_f1": 0.8898,
+    "weighted_precision": 0.9150,
+    "weighted_recall": 0.9138,
+    "weighted_f1": 0.9142,
+    "per_class": [
+        {"Kategori": "bisnis", "Precision": 0.8414, "Recall": 0.8868, "F1-score": 0.8635, "Support": 371},
+        {"Kategori": "bola", "Precision": 0.9757, "Recall": 0.9574, "F1-score": 0.9665, "Support": 587},
+        {"Kategori": "news", "Precision": 0.9123, "Recall": 0.9072, "F1-score": 0.9098, "Support": 539},
+        {"Kategori": "otomotif", "Precision": 0.8462, "Recall": 0.8250, "F1-score": 0.8354, "Support": 40},
+        {"Kategori": "tekno", "Precision": 0.8882, "Recall": 0.8599, "F1-score": 0.8738, "Support": 157},
+    ],
 }
 
 SAMPLE_NEWS: Dict[str, str] = {
@@ -295,18 +307,28 @@ def render_sidebar(artifacts: ModelArtifacts | None) -> None:
                 st.write(f"- **Jumlah Kata Normalisasi**: {len(artifacts.normalization_dict)}")
                 st.write(f"- **Jumlah Stopword Aktif**: {len(artifacts.stop_words)}")
 
-            with st.expander("Hasil Evaluasi Model", expanded=False):
+            with st.expander("Hasil Evaluasi Model", expanded=True):
                 col_eval_1, col_eval_2 = st.columns(2)
                 with col_eval_1:
-                    st.metric("Accuracy", f"{float(MODEL_EVALUATION['accuracy']) * 100:.2f}%")
+                    st.metric("Test Accuracy", f"{float(MODEL_EVALUATION['accuracy']) * 100:.2f}%")
                     st.metric("Macro Precision", f"{float(MODEL_EVALUATION['macro_precision']) * 100:.2f}%")
-                with col_eval_2:
                     st.metric("Macro F1-score", f"{float(MODEL_EVALUATION['macro_f1']) * 100:.2f}%")
+                with col_eval_2:
+                    st.metric("Test Loss", f"{float(MODEL_EVALUATION['test_loss']):.4f}")
                     st.metric("Macro Recall", f"{float(MODEL_EVALUATION['macro_recall']) * 100:.2f}%")
+                    st.metric("Weighted F1", f"{float(MODEL_EVALUATION['weighted_f1']) * 100:.2f}%")
+
+                st.markdown("**F1-score per Kategori:**")
+                per_class_lines = "\n".join(
+                    f"- `{row['Kategori']}`: F1 **{row['F1-score'] * 100:.2f}%** "
+                    f"(P {row['Precision']:.4f} | R {row['Recall']:.4f} | n={row['Support']})"
+                    for row in MODEL_EVALUATION["per_class"]
+                )
+                st.markdown(per_class_lines)
                 st.caption(
                     f"Evaluasi pada **{MODEL_EVALUATION['test_samples']:,} data test set** "
-                    f"(20% *stratified split* dari {MODEL_EVALUATION['clean_dataset_samples']:,} artikel bersih, "
-                    "tanpa Random Oversampling)."
+                    "(20% *stratified split*, tanpa Random Oversampling). "
+                    "Lihat tab **Hasil Evaluasi Model** di area utama untuk grafik & tabel lengkap."
                 )
 
         st.divider()
@@ -493,6 +515,133 @@ def render_prediction_result(result: PredictionResult, artifacts: ModelArtifacts
         )
 
 
+def build_evaluation_chart(per_class_df: pd.DataFrame) -> go.Figure:
+    """Create a grouped bar chart of Precision, Recall, and F1-score per category."""
+    categories = per_class_df["Kategori"].tolist()
+    metrics = [
+        ("Precision", "#2563EB"),
+        ("Recall", "#0EA5E9"),
+        ("F1-score", "#10B981"),
+    ]
+
+    fig = go.Figure()
+    for metric_name, color in metrics:
+        percentages = (per_class_df[metric_name] * 100.0).tolist()
+        fig.add_trace(
+            go.Bar(
+                name=metric_name,
+                x=categories,
+                y=percentages,
+                marker_color=color,
+                text=[f"{val:.2f}%" for val in percentages],
+                textposition="outside",
+                textfont=dict(size=11),
+                cliponaxis=False,
+                customdata=per_class_df[metric_name].tolist(),
+                hovertemplate=(
+                    f"<b>%{{x}}</b> — {metric_name}<br>"
+                    "Persentase: %{y:.2f}%<br>"
+                    "Skor desimal: %{customdata:.4f}"
+                    "<extra></extra>"
+                ),
+            )
+        )
+
+    fig.update_layout(
+        barmode="group",
+        xaxis=dict(title="Kategori Berita", fixedrange=True, tickfont=dict(size=13)),
+        yaxis=dict(
+            title="Skor (%)",
+            range=[0, 112],
+            tickvals=[0, 25, 50, 75, 100],
+            ticksuffix="%",
+            fixedrange=True,
+            showgrid=True,
+            gridcolor="rgba(148, 163, 184, 0.22)",
+        ),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0),
+        height=390,
+        margin=dict(l=16, r=16, t=42, b=36),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        bargap=0.22,
+        bargroupgap=0.08,
+    )
+    return fig
+
+
+def render_model_evaluation() -> None:
+    """Render full test-set evaluation metrics, chart, and classification report."""
+    st.subheader("Evaluasi Model LSTM pada Test Set")
+    st.caption(
+        f"Evaluasi dilakukan pada **{MODEL_EVALUATION['test_samples']:,} data test set** "
+        f"(20% *stratified split* dari {MODEL_EVALUATION['clean_dataset_samples']:,} artikel berita bersih; "
+        "test set tidak melalui proses *Random Oversampling*)."
+    )
+
+    col_acc, col_loss, col_prec, col_rec, col_f1 = st.columns(5)
+    col_acc.metric("Test Accuracy", f"{float(MODEL_EVALUATION['accuracy']) * 100:.2f}%", delta=f"{float(MODEL_EVALUATION['accuracy']):.4f}", delta_color="off")
+    col_loss.metric("Test Loss", f"{float(MODEL_EVALUATION['test_loss']):.4f}")
+    col_prec.metric("Macro Precision", f"{float(MODEL_EVALUATION['macro_precision']) * 100:.2f}%", delta=f"{float(MODEL_EVALUATION['macro_precision']):.4f}", delta_color="off")
+    col_rec.metric("Macro Recall", f"{float(MODEL_EVALUATION['macro_recall']) * 100:.2f}%", delta=f"{float(MODEL_EVALUATION['macro_recall']):.4f}", delta_color="off")
+    col_f1.metric("Macro F1-score", f"{float(MODEL_EVALUATION['macro_f1']) * 100:.2f}%", delta=f"{float(MODEL_EVALUATION['macro_f1']):.4f}", delta_color="off")
+
+    per_class_df = pd.DataFrame(MODEL_EVALUATION["per_class"])
+    summary_rows = pd.DataFrame(
+        [
+            {
+                "Kategori": "accuracy",
+                "Precision": None,
+                "Recall": None,
+                "F1-score": float(MODEL_EVALUATION["accuracy"]),
+                "Support": int(MODEL_EVALUATION["test_samples"]),
+            },
+            {
+                "Kategori": "macro avg",
+                "Precision": float(MODEL_EVALUATION["macro_precision"]),
+                "Recall": float(MODEL_EVALUATION["macro_recall"]),
+                "F1-score": float(MODEL_EVALUATION["macro_f1"]),
+                "Support": int(MODEL_EVALUATION["test_samples"]),
+            },
+            {
+                "Kategori": "weighted avg",
+                "Precision": float(MODEL_EVALUATION["weighted_precision"]),
+                "Recall": float(MODEL_EVALUATION["weighted_recall"]),
+                "F1-score": float(MODEL_EVALUATION["weighted_f1"]),
+                "Support": int(MODEL_EVALUATION["test_samples"]),
+            },
+        ]
+    )
+    report_df = pd.concat([per_class_df, summary_rows], ignore_index=True)
+
+    col_chart, col_table = st.columns([1.2, 1.0], vertical_alignment="top")
+    with col_chart:
+        st.markdown("**Perbandingan Precision, Recall, dan F1-score per Kategori**")
+        st.plotly_chart(
+            build_evaluation_chart(per_class_df),
+            use_container_width=True,
+            config={"displayModeBar": False, "responsive": True},
+        )
+    with col_table:
+        st.markdown("**Classification Report Lengkap**")
+        st.dataframe(
+            report_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Kategori": st.column_config.TextColumn("Kategori / Ringkasan"),
+                "Precision": st.column_config.NumberColumn("Precision", format="%.4f"),
+                "Recall": st.column_config.NumberColumn("Recall", format="%.4f"),
+                "F1-score": st.column_config.NumberColumn("F1-score", format="%.4f"),
+                "Support": st.column_config.NumberColumn("Support", format="%d"),
+            },
+        )
+        st.caption(
+            "Catatan: Kategori `bola` meraih F1-score tertinggi (`0.9665`, n=587), sedangkan "
+            "`otomotif` memiliki jumlah sampel uji paling sedikit (`n=40`, F1-score `0.8354`)."
+        )
+
+
 def main() -> None:
     """Run the Streamlit application."""
     inject_custom_styles()
@@ -521,69 +670,75 @@ def main() -> None:
 
     assert artifacts is not None
 
-    st.subheader("Masukkan Teks Berita")
-    st.selectbox(
-        "Atau coba contoh teks berita:",
-        options=list(SAMPLE_NEWS.keys()),
-        key="sample_choice",
-        on_change=handle_sample_change,
-    )
+    tab_classify, tab_eval = st.tabs(["Klasifikasi Berita", "Hasil Evaluasi Model"])
 
-    user_text = st.text_area(
-        "Teks Berita Berbahasa Indonesia",
-        key="news_input",
-        height=180,
-        placeholder="Tempel atau ketik isi berita berbahasa Indonesia di sini...",
-    )
-
-    char_count = len(user_text)
-    word_count = len(user_text.split()) if user_text.strip() else 0
-    st.caption(f"Panjang input: {char_count} karakter | {word_count} kata")
-
-    col_btn_predict, col_btn_clear, _ = st.columns([2, 1.5, 4.5])
-    with col_btn_predict:
-        classify_clicked = st.button(
-            "Klasifikasikan Berita",
-            type="primary",
-            use_container_width=True,
-        )
-    with col_btn_clear:
-        st.button(
-            "Hapus Input",
-            type="secondary",
-            use_container_width=True,
-            on_click=handle_clear_input,
+    with tab_classify:
+        st.subheader("Masukkan Teks Berita")
+        st.selectbox(
+            "Atau coba contoh teks berita:",
+            options=list(SAMPLE_NEWS.keys()),
+            key="sample_choice",
+            on_change=handle_sample_change,
         )
 
-    if classify_clicked:
-        try:
-            with st.spinner("Memproses teks dan menjalankan prediksi model LSTM..."):
-                result = predict_topic(user_text, artifacts)
-            st.session_state["latest_result"] = result
-            preview = result.raw_text.strip().replace("\n", " ")
-            if len(preview) > 75:
-                preview = preview[:75] + "..."
-            st.session_state["history"].append(
-                {
-                    "timestamp": datetime.now().strftime("%H:%M:%S"),
-                    "predicted_label": result.predicted_label,
-                    "predicted_probability": result.predicted_probability,
-                    "preview": preview,
-                }
+        user_text = st.text_area(
+            "Teks Berita Berbahasa Indonesia",
+            key="news_input",
+            height=180,
+            placeholder="Tempel atau ketik isi berita berbahasa Indonesia di sini...",
+        )
+
+        char_count = len(user_text)
+        word_count = len(user_text.split()) if user_text.strip() else 0
+        st.caption(f"Panjang input: {char_count} karakter | {word_count} kata")
+
+        col_btn_predict, col_btn_clear, _ = st.columns([2, 1.5, 4.5])
+        with col_btn_predict:
+            classify_clicked = st.button(
+                "Klasifikasikan Berita",
+                type="primary",
+                use_container_width=True,
             )
-        except PreprocessingValidationError as exc:
-            st.session_state["latest_result"] = None
-            st.warning(str(exc))
-        except PredictionExecutionError as exc:
-            st.session_state["latest_result"] = None
-            st.error(str(exc))
-        except Exception as exc:
-            st.session_state["latest_result"] = None
-            st.error(f"Terjadi kesalahan tak terduga saat melakukan prediksi: {exc}")
+        with col_btn_clear:
+            st.button(
+                "Hapus Input",
+                type="secondary",
+                use_container_width=True,
+                on_click=handle_clear_input,
+            )
 
-    if st.session_state.get("latest_result") is not None:
-        st.divider()
-        render_prediction_result(st.session_state["latest_result"], artifacts)
+        if classify_clicked:
+            try:
+                with st.spinner("Memproses teks dan menjalankan prediksi model LSTM..."):
+                    result = predict_topic(user_text, artifacts)
+                st.session_state["latest_result"] = result
+                preview = result.raw_text.strip().replace("\n", " ")
+                if len(preview) > 75:
+                    preview = preview[:75] + "..."
+                st.session_state["history"].append(
+                    {
+                        "timestamp": datetime.now().strftime("%H:%M:%S"),
+                        "predicted_label": result.predicted_label,
+                        "predicted_probability": result.predicted_probability,
+                        "preview": preview,
+                    }
+                )
+            except PreprocessingValidationError as exc:
+                st.session_state["latest_result"] = None
+                st.warning(str(exc))
+            except PredictionExecutionError as exc:
+                st.session_state["latest_result"] = None
+                st.error(str(exc))
+            except Exception as exc:
+                st.session_state["latest_result"] = None
+                st.error(f"Terjadi kesalahan tak terduga saat melakukan prediksi: {exc}")
+
+        if st.session_state.get("latest_result") is not None:
+            st.divider()
+            render_prediction_result(st.session_state["latest_result"], artifacts)
+
+    with tab_eval:
+        render_model_evaluation()
 
 
 if __name__ == "__main__":

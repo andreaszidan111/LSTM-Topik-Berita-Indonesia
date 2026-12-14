@@ -51,10 +51,12 @@ Input Sequence (shape=(220,), int32)
 - **Loss**: `sparse_categorical_crossentropy`
 - **Callbacks**: `EarlyStopping(patience=3, restore_best_weights=True)`, `ReduceLROnPlateau(factor=0.5, patience=2)`, `ModelCheckpoint`
 - **Hasil Evaluasi Test Set (1.694 data)**:
-  - **Accuracy**: `0.9008` (90.08%)
-  - **Macro Precision**: `0.8818`
-  - **Macro Recall**: `0.8674`
-  - **Macro F1-score**: `0.8741`
+  - **Test Loss**: `0.2826`
+  - **Accuracy**: `0.9138` (91.38%)
+  - **Macro Precision**: `0.8928`
+  - **Macro Recall**: `0.8873`
+  - **Macro F1-score**: `0.8898`
+  - **Weighted Avg (Precision / Recall / F1-score)**: `0.9150` / `0.9138` / `0.9142`
 
 ## Struktur Folder
 
